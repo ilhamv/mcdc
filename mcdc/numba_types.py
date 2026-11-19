@@ -521,6 +521,7 @@ photon_photoelectric_reaction = into_dtype([
 neutron_multigroup_data = into_dtype([
     ('G', int64),
     ('J', int64),
+    ('rho_max', float64),
     ('energy_grid_offset', int64),
     ('energy_grid_length', int64),
     ('energy_representation', int64),

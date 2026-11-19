@@ -121,7 +121,7 @@ def neutron_production_xs(reaction_type, particle_container, simulation, data):
         total += nu * xs
 
         # Fission production
-        nu = mcdc_get.neutron_multigroup_data.nu_f(group, mgxs, data)
+        nu, _, _ = _fission_multiplicities(particle["t"], group, mgxs, data)
         xs = mcdc_get.neutron_multigroup_data.fission(group, mgxs, data)
         total += nu * xs
         return total
@@ -138,19 +138,19 @@ def neutron_production_xs(reaction_type, particle_container, simulation, data):
 
     # Fission production
     elif reaction_type == NEUTRON_REACTION_FISSION:
-        nu = mcdc_get.neutron_multigroup_data.nu_f(group, mgxs, data)
+        nu, _, _ = _fission_multiplicities(particle["t"], group, mgxs, data)
         xs = mcdc_get.neutron_multigroup_data.fission(group, mgxs, data)
         return nu * xs
 
     # Prompt fission production
     elif reaction_type == NEUTRON_REACTION_FISSION_PROMPT:
-        nu = mcdc_get.neutron_multigroup_data.nu_p(group, mgxs, data)
+        _, nu, _ = _fission_multiplicities(particle["t"], group, mgxs, data)
         xs = mcdc_get.neutron_multigroup_data.fission(group, mgxs, data)
         return nu * xs
 
     # Delayed neutron production
     elif reaction_type == NEUTRON_REACTION_FISSION_DELAYED:
-        nu = mcdc_get.neutron_multigroup_data.nu_d_total(group, mgxs, data)
+        _, _, nu = _fission_multiplicities(particle["t"], group, mgxs, data)
         xs = mcdc_get.neutron_multigroup_data.fission(group, mgxs, data)
         return nu * xs
 
@@ -399,7 +399,7 @@ def fission(particle_container, program, data):
         weight_product = weight_target
 
     # Fission yields
-    nu = mcdc_get.neutron_multigroup_data.nu_f(group, mgxs, data)
+    nu, _, _ = _fission_multiplicities(particle["t"], group, mgxs, data)
 
     # Get number of secondaries
     N = int(
@@ -563,18 +563,20 @@ def sample_fission_neutron(particle_container_new, group, mgxs, simulation, data
     particle["uy"] = uy
     particle["uz"] = uz
 
-    nu = mcdc_get.neutron_multigroup_data.nu_f(group, mgxs, data)
-    total = mcdc_get.neutron_multigroup_data.nu_p(group, mgxs, data)
+    nu, total, _ = _fission_multiplicities(particle["t"], group, mgxs, data)
     xi = rng.lcg(particle_container_new) * nu
     prompt = xi < total or mgxs["J"] == 0
     if prompt:
         spectrum = mcdc_get.neutron_multigroup_data.chi_p_vector(group, mgxs, data)
     else:
-        nu_d = mcdc_get.neutron_multigroup_data.nu_d_vector(group, mgxs, data)
-        for j in range(mgxs["J"]):
-            total += nu_d[j]
-            if xi < total:
-                break
+        # The pulse uses one effective precursor with the data in row zero.
+        j = 0
+        if math.isnan(mgxs["rho_max"]):
+            nu_d = mcdc_get.neutron_multigroup_data.nu_d_vector(group, mgxs, data)
+            for j in range(mgxs["J"]):
+                total += nu_d[j]
+                if xi < total:
+                    break
         spectrum = mcdc_get.neutron_multigroup_data.chi_d_vector(j, mgxs, data)
         decay = mcdc_get.neutron_multigroup_data.decay_rate(j, mgxs, data)
 
@@ -638,3 +640,45 @@ def _get_group_energy(group, rng_state, mgxs, simulation, data):
         energy = float(group)
 
     return energy
+
+
+@njit
+def _fission_multiplicities(t, group, mgxs, data):
+    """Return total, prompt, and delayed yields at the incident neutron's time."""
+    if not math.isnan(mgxs["rho_max"]):
+        nu, nu_d = pulse_multiplicity(t, mgxs)
+        return nu, nu - nu_d, nu_d
+
+    return (
+        mcdc_get.neutron_multigroup_data.nu_f(group, mgxs, data),
+        mcdc_get.neutron_multigroup_data.nu_p(group, mgxs, data),
+        mcdc_get.neutron_multigroup_data.nu_d_total(group, mgxs, data),
+    )
+
+
+@njit
+def pulse_multiplicity(t, mgxs):
+    """Return (nu_total, nu_delayed) at time t in seconds."""
+    rho_max = mgxs["rho_max"]  # Peak reactivity in dollars
+    beta = 0.008
+    rho_base = -4 * rho_max
+    nu_base = 1.0 / (1.0 - beta * rho_base)
+
+    # Illustrative pulse timing in seconds
+    t_start_1, dt_1 = 0.015, 0.040
+    t_start_2, dt_2 = 0.115, 0.040
+
+    if not 0.0 <= rho_max < 1.0 / beta:
+        raise ValueError("rho_max must be set and satisfy 0 <= beta * rho_max < 1.")
+
+    if t_start_1 < t < t_start_1 + dt_1:
+        phase = (t - t_start_1) / dt_1
+    elif t_start_2 < t < t_start_2 + dt_2:
+        phase = (t - t_start_2) / dt_2
+    else:
+        return nu_base, nu_base * beta
+
+    nu_max = 1.0 / (1.0 - beta * rho_max)
+    nu_total = nu_base + (nu_max - nu_base) * math.sin(math.pi * phase) ** 2
+    nu_delayed = nu_total * beta
+    return nu_total, nu_delayed

@@ -1,3 +1,4 @@
+from numbers import Real
 from types import NoneType
 from typing import Annotated
 
@@ -92,6 +93,10 @@ class NeutronMultigroupData(MCDCObject):
         positive boundaries.
         The corresponding ``NEUTRON_MULTIGROUP_ENERGY_*`` integer constants
         are also accepted.
+    rho_max : float, optional
+        Peak reactivity in dollars for the experimental pulse. All incident
+        groups use the same yields. Delayed emission uses the spectrum and
+        decay rate of precursor row zero. Omit to use the tabulated yields.
 
     Notes
     -----
@@ -149,6 +154,7 @@ class NeutronMultigroupData(MCDCObject):
 
     G: int
     J: int
+    rho_max: float
 
     energy_grid: Annotated[NDArray[float64], ("G+1",)]
     energy_representation: int
@@ -187,8 +193,19 @@ class NeutronMultigroupData(MCDCObject):
         decay_rate: ArrayLike | NoneType = None,
         energy_grid: ArrayLike | NoneType = None,
         energy_representation: str | int = "midpoint",
+        rho_max: float | NoneType = None,
     ) -> None:
         super().__init__()
+
+        if rho_max is not None and (
+            isinstance(rho_max, (bool, np.bool_))
+            or not isinstance(rho_max, Real)
+            or not np.isfinite(float(rho_max))
+        ):
+            print_error(
+                "NeutronMultigroupData rho_max must be a finite scalar in dollars."
+            )
+        self.rho_max = np.nan if rho_max is None else float(rho_max)
 
         # Convert user inputs to the runtime array representation
         capture = _as_array("capture", capture)
@@ -242,7 +259,10 @@ class NeutronMultigroupData(MCDCObject):
             print_error(
                 "NeutronMultigroupData fission yields require fission cross sections."
             )
-        if chi_p is not None and nu_p is None:
+        pulse_fission = rho_max is not None and fission is not None
+        if pulse_fission and self.J == 0:
+            print_error("Pulse fission needs a delayed precursor row in nu_d.")
+        if chi_p is not None and nu_p is None and not pulse_fission:
             print_error("NeutronMultigroupData chi_p requires nu_p.")
         if chi_d is not None and nu_d is None:
             print_error("NeutronMultigroupData chi_d requires nu_d.")
@@ -310,16 +330,19 @@ class NeutronMultigroupData(MCDCObject):
 
         # Build normalized prompt- and delayed-fission spectra
         self.chi_p = np.zeros((self.G, self.G), dtype=float64)
-        if nu_p is not None:
+        if nu_p is not None or pulse_fission:
             if self.G == 1:
                 self.chi_p[:] = 1.0
             elif chi_p is None:
+                if pulse_fission:
+                    print_error("Pulse fission with G > 1 requires chi_p.")
                 print_error("NeutronMultigroupData with nu_p and G > 1 requires chi_p.")
             else:
                 if chi_p.ndim == 1:
                     chi_p = np.tile(chi_p[:, np.newaxis], (1, self.G))
                 self.chi_p = np.swapaxes(chi_p, 0, 1).copy()
-                _normalize_rows(self.chi_p, self.nu_p > 0.0, "chi_p")
+                prompt_rows = self.fission > 0.0 if pulse_fission else self.nu_p > 0.0
+                _normalize_rows(self.chi_p, prompt_rows, "chi_p")
 
         self.chi_d = np.zeros((self.J, self.G), dtype=float64)
         if nu_d is not None:
@@ -330,12 +353,16 @@ class NeutronMultigroupData(MCDCObject):
             else:
                 self.chi_d = np.swapaxes(chi_d, 0, 1).copy()
                 active_delayed_groups = np.any(nu_d > 0.0, axis=1)
+                if pulse_fission:
+                    active_delayed_groups[0] = True
                 _normalize_rows(self.chi_d, active_delayed_groups, "chi_d")
 
     def __repr__(self) -> str:
         text = super().__repr__()
         text += f"  - G: {self.G}\n"
         text += f"  - J: {self.J}\n"
+        if not np.isnan(self.rho_max):
+            text += f"  - rho_max: {self.rho_max} dollars\n"
         text += f"  - Energy grid {print_1d_array(self.energy_grid)}\n"
         text += f"  - Sigma_c {print_1d_array(self.capture)}\n"
         text += f"  - Sigma_s {print_1d_array(self.scatter)}\n"

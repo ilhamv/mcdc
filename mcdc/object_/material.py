@@ -310,6 +310,7 @@ class Material(MCDCObject):
         decay_rate: ArrayLike | NoneType = None,
         energy_grid: ArrayLike | NoneType = None,
         energy_representation: str | int = "midpoint",
+        rho_max: float | NoneType = None,
     ) -> Self:
         """Create a material for neutron multigroup transport.
 
@@ -321,6 +322,9 @@ class Material(MCDCObject):
         boundaries use eV. Omitting ``energy_grid`` creates a zero-valued
         placeholder that is valid only when every material with neutron
         multigroup data also omits its energy grid.
+
+        On the experiment branch, ``rho_max`` records the peak reactivity
+        in dollars for the one-group kinetics model.
         """
         # Build the neutron multigroup data while preserving Material as the sole type
         neutron_multigroup = NeutronMultigroupData(
@@ -336,6 +340,7 @@ class Material(MCDCObject):
             decay_rate=decay_rate,
             energy_grid=energy_grid,
             energy_representation=energy_representation,
+            rho_max=rho_max,
         )
         return cls(name=name, neutron_multigroup=neutron_multigroup)
 
