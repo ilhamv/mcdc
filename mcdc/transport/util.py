@@ -118,6 +118,23 @@ def find_bin_with_rules(value, grid, epsilon, go_lower):
 
 
 @njit
+def searchsorted_right(grid, value):
+    """
+    Return the index of the first element of `grid` greater than `value`, or
+    len(grid) if there is none: np.searchsorted(grid, value, side="right")
+    for a sorted `grid`.
+
+    NumPy's version does not compile for AMD GPUs (Numba's HIP target).
+    """
+    if len(grid) == 0 or grid[-1] <= value:
+        return len(grid)
+    # Ties go to the upper bin, so a value equal to grid[k] gives k + 1
+    tolerance = 0.0
+    go_lower = False
+    return find_bin_with_rules(value, grid, tolerance, go_lower) + 1
+
+
+@njit
 def find_bin(value, grid):
     tolerance = 0.0
     go_lower = True
@@ -259,6 +276,10 @@ def calculate_angles(particle_container, polar_reference):
 
 @njit
 def atomic_add(array, idx, value):
+    """
+    For GPU support, update the atomic_add implementation in
+    mcdc/code_factory/gpu/transport/util.py as well.
+    """
     result = array[idx]
     array[idx] += value
     return result
@@ -266,10 +287,18 @@ def atomic_add(array, idx, value):
 
 @njit
 def local_array(shape, dtype):
+    """
+    For GPU support, update the local_array implementation in
+    mcdc/code_factory/gpu/transport/util.py as well.
+    """
     return np.zeros(shape, dtype=dtype)
 
 
 def access_simulation(program):
+    """
+    For GPU support, update access_simulation_gpu_overload in
+    mcdc/code_factory/gpu/program_builder.py as well.
+    """
     return program
 
 
