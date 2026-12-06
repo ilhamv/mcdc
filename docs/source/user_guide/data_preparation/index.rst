@@ -4,7 +4,9 @@
 Data Preparation
 ================
 
-The generators in ``tools/data_library_generator/`` convert source libraries into the :doc:`MC/DC data format <../../reference/data_format/index>`.
+Official transport data are provided in the `MC/DC Data Library <https://doi.org/10.5281/zenodo.24672291>`_.
+The data are prepared using the generators in ``tools/data_library_generator/``, which convert source libraries into the :doc:`MC/DC data format <../../reference/data_format/index>`.
+
 Each projectile guide describes its source libraries, requirements, commands, and conversion rules.
 The :doc:`format conventions <../../reference/data_format/conventions>` and :doc:`YAML illustrations <../../reference/data_format/illustrations>` describe the shared output structure.
 
@@ -63,6 +65,20 @@ The neutron, photon, electron, and proton generators stop at the first conversio
 Use ``--keep-going`` to process the remaining inputs and summarize all failed conversions at the end.
 Successful conversions are retained, and the command returns a nonzero exit status if any conversion fails.
 Error messages identify the source input and include reaction or distribution context when available.
+
+MPI conversion
+^^^^^^^^^^^^^^
+
+The neutron and proton generators support parallel conversion with ``mpi4py`` and ``--mpi``.
+From the neutron or proton generator directory:
+
+.. code-block:: sh
+
+   mpiexec -n 4 python generate.py --mpi
+
+Files are distributed evenly across all processes; rank 0 displays progress for its share.
+Input and output directories must be accessible from all participating nodes.
+Omit ``--mpi`` for serial conversion.
 
 ACE source-library labels
 -------------------------
