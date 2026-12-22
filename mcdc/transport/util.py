@@ -8,6 +8,7 @@ from typing import Sequence
 from mcdc.transport.linalg import make_direction_basis
 
 from mcdc.constant import (
+    N_HISTORY_FIELDS,
     PARTICLE_ANY,
     PARTICLE_TYPE_NAME_PAIRS,
     INTERPOLATION_HISTOGRAM,
@@ -15,6 +16,19 @@ from mcdc.constant import (
     INTERPOLATION_SEMILOGX,
     INTERPOLATION_SEMILOGY,
 )
+
+
+@njit
+def count_history_event(particle, field, simulation, data):
+    """Accumulate a raw count across all descendants, including concurrent GPU steps."""
+    if simulation["history_counts_length"] == 0:
+        return
+    index = (
+        simulation["idx_batch"] * simulation["settings"]["N_particle"]
+        + particle["history_ID"]
+    )
+    offset = simulation["history_counts_offset"] + index * N_HISTORY_FIELDS
+    atomic_add(data, offset + field, 1.0)
 
 
 @njit

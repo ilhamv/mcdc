@@ -6,6 +6,7 @@ import pytest
 
 import mcdc
 import mcdc.numba_types as type_
+from mcdc.constant import HISTORY_FIELDS
 from mcdc.transport.physics.neutron.native import sample_fission
 
 
@@ -25,7 +26,7 @@ def _library(path, prompt_yield):
             ("excitation-level", 0),
         ]:
             file[name] = value
-        file.attrs["format"], file.attrs["format-version"] = "mcdc-data", "0.1.0"
+        file.attrs["format"], file.attrs["format-version"] = "mcdc-data", "0.2.0"
         file["temperature"], file["kT"] = 293.6, 0.0253
         file["xs-energy-grid"] = [1.0, 20.0]
         group = file.create_group("reactions/fission")
@@ -65,6 +66,8 @@ def test_delayed_group_products(
 
     def configure(simulation):
         simulation.settings.neutron_transport.active = True
+        simulation.settings.N_particle = 1
+        simulation.settings.history_diagnostics = True
 
     container, data = prepare_simulation(cells=[cell], configure=configure)
     simulation = container[0]
@@ -99,3 +102,10 @@ def test_delayed_group_products(
     delayed = np.array(energies) != 5.0
     assert np.all(np.array(times)[delayed] > 0)
     assert np.all(np.array(times)[~delayed] == 0)
+
+    start = simulation["history_counts_offset"]
+    counts = dict(zip(HISTORY_FIELDS, data[start : start + len(HISTORY_FIELDS)]))
+    assert counts["fission"] == len(energies)
+    assert counts["prompt"] == np.count_nonzero(~delayed)
+    assert counts["delayed"] == np.count_nonzero(delayed)
+    assert counts["delayed_after_boundary"] == 0

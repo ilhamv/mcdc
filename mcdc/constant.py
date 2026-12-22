@@ -249,6 +249,31 @@ EVENT_COLLISION = 1 << 2
 EVENT_GEOMETRY_CROSSING = 1 << 3
 EVENT_TIME_CENSUS = 1 << 4
 
+# Fixed-source diagnostics. The field order matches the packed data array.
+HISTORY_FIELDS = (
+    "source",
+    "source_after_boundary",
+    "fission",
+    "prompt",
+    "delayed",
+    "delayed_after_boundary",
+    "lost_geometry",
+    "lost_no_event",
+    "time_boundary",
+)
+N_HISTORY_FIELDS = len(HISTORY_FIELDS)
+(
+    HISTORY_SOURCE,
+    HISTORY_SOURCE_AFTER_BOUNDARY,
+    HISTORY_FISSION,
+    HISTORY_PROMPT,
+    HISTORY_DELAYED,
+    HISTORY_DELAYED_AFTER_BOUNDARY,
+    HISTORY_LOST_GEOMETRY,
+    HISTORY_LOST_NO_EVENT,
+    HISTORY_TIME_BOUNDARY,
+) = range(N_HISTORY_FIELDS)
+
 # Coincidence tolerances
 COINCIDENCE_TOLERANCE = TINY
 COINCIDENCE_TOLERANCE_DIRECTION = 1e-5

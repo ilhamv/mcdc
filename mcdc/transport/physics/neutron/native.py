@@ -13,6 +13,10 @@ import mcdc.transport.rng as rng
 import mcdc.transport.util as util
 
 from mcdc.constant import (
+    HISTORY_FISSION,
+    HISTORY_PROMPT,
+    HISTORY_DELAYED,
+    HISTORY_DELAYED_AFTER_BOUNDARY,
     COINCIDENCE_TOLERANCE_TIME,
     EVENT_TIME_CENSUS,
     DISTRIBUTION_NONE,
@@ -764,6 +768,8 @@ def sample_fission(
         weight_production = particle["w"] / weight_target
         weight_product = weight_target
 
+    util.count_history_event(particle, HISTORY_FISSION, simulation, data)
+
     # Fission yields
     N_delayed = fission["N_delayed_precursor"]
     nu_p = neutron_fission_prompt_multiplicity(E, fission, simulation, data)
@@ -897,6 +903,7 @@ def sample_fission(
 
         # Prompt-neutron banking
         if prompt:
+            util.count_history_event(particle, HISTORY_PROMPT, simulation, data)
             # To census bank
             if particle["event"] & EVENT_TIME_CENSUS:
                 particle_bank_module.bank_census_particle(
@@ -921,11 +928,15 @@ def sample_fission(
 
         # Delayed-neutron banking
         else:
+            util.count_history_event(particle, HISTORY_DELAYED, simulation, data)
             # Skip if beyond time boundary
             if (
                 particle_new["t"]
                 > settings["time_boundary"] - COINCIDENCE_TOLERANCE_TIME
             ):
+                util.count_history_event(
+                    particle, HISTORY_DELAYED_AFTER_BOUNDARY, simulation, data
+                )
                 continue
 
             # Move the precursor from the fission time to the emission time.

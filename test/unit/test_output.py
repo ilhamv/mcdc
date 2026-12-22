@@ -116,6 +116,7 @@ def test_output_serializes_nested_transport_settings(tmp_path, monkeypatch):
     generate_output(container[0], data, simulation, no_tally_output=True)
 
     with h5py.File(tmp_path / "output.h5", "r") as output:
+        assert "history_diagnostics" not in output
         version = output["version"]
         assert version.asstr()[()] == mcdc.__version__
         commit, commit_time = revision
@@ -130,3 +131,41 @@ def test_output_serializes_nested_transport_settings(tmp_path, monkeypatch):
         np.testing.assert_array_equal(
             settings["census_time"][()], simulation.settings.census_time
         )
+
+
+def test_history_diagnostics(tmp_path, monkeypatch):
+    """All children belong to the original source, including the retained child."""
+    monkeypatch.chdir(tmp_path)
+    fuel = mcdc.Material.multigroup(
+        capture=np.array([0.0, 1e-20]),
+        fission=np.array([1.0, 0.0]),
+        speed=np.ones(2),
+        nu_p=np.array([2.0, 0.0]),
+        chi_p=np.array([0.0, 1.0]),
+        nu_d=np.array([[1.0, 0.0]]),
+        chi_d=np.array([[0.0], [1.0]]),
+        decay_rate=np.array([1e-8]),
+    )
+    sim = mcdc.Simulation()
+    sim.set_model([mcdc.Cell(fill=fuel)])
+    sim.set_sources([mcdc.Source(energy=0)])
+    sim.set_tallies([mcdc.Tally(name="total", scores=["fission"], time=[0.0, 100.0])])
+    sim.settings.N_particle = 11
+    sim.settings.N_batch = 2
+    sim.settings.time_boundary = 100.0
+    sim.settings.history_diagnostics = True
+    sim.run()
+
+    with h5py.File("output.h5", "r") as output:
+        counts = output["history_diagnostics"]
+        assert counts["source"].shape == (2, 11)
+        assert np.all(counts["source"][:] == 1)
+        assert np.all(counts["fission"][:] == 1)
+        prompt = counts["prompt"][:]
+        delayed = counts["delayed"][:]
+        assert np.all(prompt + delayed == 3)
+        assert np.any(delayed) and np.any(prompt)
+        np.testing.assert_array_equal(counts["delayed_after_boundary"][:], delayed)
+        np.testing.assert_array_equal(counts["time_boundary"][:], prompt)
+        for field in ("source_after_boundary", "lost_geometry", "lost_no_event"):
+            assert not counts[field][:].any()

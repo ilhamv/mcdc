@@ -33,6 +33,35 @@ def source_cdf_chunk(start, length, simulation, data, value):
 
 
 @njit
+def history_counts(index, simulation, data, value):
+    offset = simulation["history_counts_offset"]
+    data[offset + index] = value
+
+
+@njit
+def history_counts_all(simulation, data, value):
+    start = simulation["history_counts_offset"]
+    size = simulation["history_counts_length"]
+    end = start + size
+    data[start:end] = value
+
+
+@njit
+def history_counts_last(simulation, data, value):
+    start = simulation["history_counts_offset"]
+    size = simulation["history_counts_length"]
+    end = start + size
+    data[end - 1] = value
+
+
+@njit
+def history_counts_chunk(start, length, simulation, data, value):
+    start += simulation["history_counts_offset"]
+    end = start + length
+    data[start:end] = value
+
+
+@njit
 def k_cycle(index, simulation, data, value):
     offset = simulation["k_cycle_offset"]
     data[offset + index] = value

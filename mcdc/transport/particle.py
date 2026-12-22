@@ -33,6 +33,7 @@ def copy(target_particle_container, source_particle_container):
     target_particle["w"] = source_particle["w"]
     target_particle["particle_type"] = source_particle["particle_type"]
     target_particle["rng_seed"] = source_particle["rng_seed"]
+    target_particle["history_ID"] = source_particle["history_ID"]
 
 
 @njit

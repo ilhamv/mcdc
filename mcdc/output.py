@@ -2,6 +2,7 @@ from pathlib import Path
 
 import h5py
 import numpy as np
+from mpi4py import MPI
 
 ####
 
@@ -10,6 +11,7 @@ import mcdc.print_ as print_module
 from mcdc.object_.base import MCDCBase
 
 from mcdc.constant import (
+    HISTORY_FIELDS,
     MESH_UNIFORM,
     MESH_STRUCTURED,
 )
@@ -20,10 +22,19 @@ from mcdc.constant import (
 
 
 def generate_output(mcdc, data, simulationPy, no_tally_output=False):
+    settings = mcdc["settings"]
+    if settings["history_diagnostics"]:
+        # Reduce before non-master ranks leave. A census can move a family across ranks.
+        start = mcdc["history_counts_offset"]
+        end = start + mcdc["history_counts_length"]
+        counts = data[start:end].astype(np.int64)
+        if mcdc["mpi_master"]:
+            MPI.COMM_WORLD.Reduce(MPI.IN_PLACE, counts, MPI.SUM, 0)
+        else:
+            MPI.COMM_WORLD.Reduce(counts, None, MPI.SUM, 0)
+
     if not mcdc["mpi_master"]:
         return
-
-    settings = mcdc["settings"]
 
     # Header
     if settings["use_progress_bar"]:
@@ -40,6 +51,15 @@ def generate_output(mcdc, data, simulationPy, no_tally_output=False):
 
     # Settings
     create_object_dataset(file, "settings", simulationPy.settings)
+
+    if settings["history_diagnostics"]:
+        group = file.create_group("history_diagnostics")
+        group.attrs["axes"] = "batch, source_history (zero-based)"
+        counts = counts.reshape(
+            settings["N_batch"], settings["N_particle"], len(HISTORY_FIELDS)
+        )
+        for i, name in enumerate(HISTORY_FIELDS):
+            group.create_dataset(name, data=counts[:, :, i])
 
     # No need to output tally if time census-based tally is used
     if mcdc["settings"]["use_census_based_tally"]:

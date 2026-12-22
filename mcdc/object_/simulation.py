@@ -32,6 +32,7 @@ from numpy.typing import NDArray
 ####
 
 from mcdc.constant import (
+    N_HISTORY_FIELDS,
     PARTICLE_NEUTRON,
     PARTICLE_ELECTRON,
     PARTICLE_PROTON,
@@ -173,6 +174,7 @@ class Simulation(MCDCBase):
     # Tally statistics
     N_tally_sample: int
     history_based_statistics: bool
+    history_counts: NDArray[float64]
 
     # k-eigenvalue globals
     k_eff: float
@@ -274,6 +276,7 @@ class Simulation(MCDCBase):
         # Tally statistics
         self.N_tally_sample = 0
         self.history_based_statistics = False
+        self.history_counts = np.empty(0)
 
         # Eigenvalue simulation
         self.k_eff = 0.0
@@ -374,6 +377,15 @@ class Simulation(MCDCBase):
         from mcdc.config import target
 
         settings = self.settings
+
+        if settings.history_diagnostics and settings.neutron_eigenvalue_mode:
+            print_error("History diagnostics require a fixed-source simulation.")
+        size = (
+            settings.N_batch * settings.N_particle
+            if settings.history_diagnostics
+            else 0
+        )
+        self.history_counts = np.zeros(size * N_HISTORY_FIELDS)
 
         chunks = settings.tally_reduction_chunks
         if isinstance(chunks, bool) or chunks < 1:

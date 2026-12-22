@@ -217,6 +217,8 @@ def generate_source_particle(work_start, idx_work, seed, program, data):
         # Sample source
         seed_work = rng.split_seed(work_start + idx_work, seed)
         source_particle(particle_container, seed_work, simulation, data)
+        particle["history_ID"] = work_start + idx_work
+        util.count_history_event(particle, HISTORY_SOURCE, simulation, data)
 
     # Get from source bank
     else:
@@ -227,6 +229,9 @@ def generate_source_particle(work_start, idx_work, seed, program, data):
 
     # Skip if beyond time boundary
     if particle["t"] > settings["time_boundary"]:
+        util.count_history_event(
+            particle, HISTORY_SOURCE_AFTER_BOUNDARY, simulation, data
+        )
         return
 
     # Check if it is beyond current or next census times
@@ -325,11 +330,13 @@ def step_particle(particle_container, program, data):
     # Inspect geometry
     d_geometry = inspect_geometry(particle_container, simulation, data)
     if particle["event"] == EVENT_LOST:
+        util.count_history_event(particle, HISTORY_LOST_GEOMETRY, simulation, data)
         return
 
     # Determine distance to next events
     distance = determine_next_events(particle_container, d_geometry, simulation, data)
     if particle["event"] == EVENT_LOST:
+        util.count_history_event(particle, HISTORY_LOST_NO_EVENT, simulation, data)
         return
 
     # ==================================================================================
@@ -351,6 +358,7 @@ def step_particle(particle_container, program, data):
 
     # Time boundary crossing
     if particle["event"] == EVENT_TIME_BOUNDARY:
+        util.count_history_event(particle, HISTORY_TIME_BOUNDARY, simulation, data)
         particle["alive"] = False
         return
 

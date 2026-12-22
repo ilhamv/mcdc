@@ -40,6 +40,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--N_batch", type=int, help="Number of batches")
     parser.add_argument("--N_active", type=int, help="Number of active cycles")
     parser.add_argument("--output", type=str, help="Output file name")
+    parser.add_argument(
+        "--history_diagnostics",
+        action="store_true",
+        default=None,
+        help="Save event counts per fixed-source history and batch.",
+    )
     parser.add_argument("--progress_bar", default=True, action="store_true")
     parser.add_argument("--no-progress_bar", dest="progress_bar", action="store_false")
     parser.add_argument(
@@ -174,6 +180,7 @@ def override_settings(simulation) -> bool:
     # These command-line options directly replace public Simulation settings.
     set_setting("N_particle", args.N_particle)
     set_setting("N_batch", args.N_batch)
+    set_setting("history_diagnostics", args.history_diagnostics)
     if args.N_active is not None:
         set_setting("N_active", args.N_active)
         set_setting("N_cycle", settings.N_inactive + settings.N_active)

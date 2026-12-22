@@ -151,6 +151,8 @@ class Settings(MCDCBase):
     output_name: str = "output"
     #: Whether to display transport progress. The default is ``True``.
     use_progress_bar: bool = True
+    #: Save raw event counts by batch and original fixed-source history.
+    history_diagnostics: bool = False
     #: Number of contiguous chunks used to reduce each tally across MPI ranks.
     #: The default is ``1``. Small tallies use at most one chunk per bin.
     tally_reduction_chunks: int = 1

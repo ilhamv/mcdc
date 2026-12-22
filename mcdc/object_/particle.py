@@ -29,6 +29,7 @@ class ParticleData(MCDCBase):
     w: float = 0.0
     particle_type: int = PARTICLE_NEUTRON
     rng_seed: uint64 = uint64(1)
+    history_ID: int = 0  # Global source index within the batch, inherited by children
 
 
 @dataclass

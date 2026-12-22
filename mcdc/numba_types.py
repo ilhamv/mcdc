@@ -22,6 +22,7 @@ particle_data = into_dtype([
     ('w', float64),
     ('particle_type', int64),
     ('rng_seed', uint64),
+    ('history_ID', int64),
 ])
 
 particle = into_dtype([
@@ -42,6 +43,7 @@ particle = into_dtype([
     ('w', float64),
     ('particle_type', int64),
     ('rng_seed', uint64),
+    ('history_ID', int64),
 ])
 
 cell = into_dtype([
@@ -772,6 +774,7 @@ settings = into_dtype([
     ('time_boundary', float64),
     ('output_name', 'U32'),
     ('use_progress_bar', bool_),
+    ('history_diagnostics', bool_),
     ('tally_reduction_chunks', int64),
     ('N_census', int64),
     ('census_time_offset', int64),
@@ -1131,6 +1134,8 @@ def make_simulation_type(N: dict):
         ('idx_batch', int64),
         ('N_tally_sample', int64),
         ('history_based_statistics', bool_),
+        ('history_counts_offset', int64),
+        ('history_counts_length', int64),
         ('k_eff', float64),
         ('k_cycle_offset', int64),
         ('k_cycle_length', int64),
